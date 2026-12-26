@@ -63,6 +63,16 @@ GL33CoreContext::supports_framebuffer() const
 #endif
 }
 
+bool
+GL33CoreContext::supports_copy() const
+{
+#if defined(SUPERTUX_PS3_RSXGL)
+  return ps3_gl_supports_copy();
+#else
+  return true;
+#endif
+}
+
 void
 GL33CoreContext::bind()
 {

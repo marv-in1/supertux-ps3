@@ -177,9 +177,14 @@ void RsxglContext::probe_capabilities()
   GLuint texture = 0;
   glGenTextures(1, &texture);
   glBindTexture(GL_TEXTURE_2D, texture);
-  const unsigned char pixel[4] = {255, 255, 255, 255};
+  // A 3x5 RGBA texture needs 60 bytes, not a single pixel.
+  unsigned char pixels[3 * 5 * 4] = {};
+  for (auto& channel : pixels)
+  {
+    channel = 255;
+  }
   glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 3, 5, 0, GL_RGBA,
-               GL_UNSIGNED_BYTE, pixel);
+               GL_UNSIGNED_BYTE, pixels);
   const GLenum npot_error = glGetError();
   glDeleteTextures(1, &texture);
   s_supports_npot = (npot_error == GL_NO_ERROR);

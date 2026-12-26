@@ -17,6 +17,8 @@
 
 #include "video/gl/gl_texture_renderer.hpp"
 
+#include <stdexcept>
+
 #include "supertux/globals.hpp"
 #include "util/log.hpp"
 #include "video/drawing_request.hpp"
@@ -65,6 +67,11 @@ GLTextureRenderer::prepare()
       }
     }
   }
+
+  if (!m_framebuffer && !m_video_system.get_context().supports_copy())
+  {
+    throw std::runtime_error("RSXGL provides neither a complete framebuffer nor a working texture-copy path");
+  }
 }
 
 bool
@@ -77,10 +84,10 @@ void
 GLTextureRenderer::start_draw()
 {
   assert(!m_rendering);
-  m_rendering = true;
 
   assert_gl();
   prepare();
+  m_rendering = true;
 
   GLContext& context = m_video_system.get_context();
   context.bind();
@@ -113,6 +120,12 @@ GLTextureRenderer::end_draw()
   }
   else
   {
+    if (!m_video_system.get_context().supports_copy())
+    {
+      m_rendering = false;
+      throw std::runtime_error("RSXGL texture copies are not supported");
+    }
+
     assert_gl();
     glBindTexture(GL_TEXTURE_2D, static_cast<GLTexture&>(*m_texture).get_handle());
     glCopyTexSubImage2D(GL_TEXTURE_2D,

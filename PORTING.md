@@ -196,14 +196,31 @@ denselben Gründen nicht spielbar.
 - Der Headless-Fallback `build-ps3` wurde mit `SUPERTUX_PS3_RSXGL=OFF` ebenfalls
   vollständig neu kompiliert und gelinkt.
 - Das vollständige RSXGL-Paket `build-ps3-rsxgl/supertux-ps3.pkg` (etwa 320 MB,
-  5.452 Einträge) wurde erstellt. C-Listen- und Extraktionsprüfung waren für
-  `USRDIR/EBOOT.BIN`, `PARAM.SFO`, `ICON0.PNG` und beide `shader130`-Dateien
-  erfolgreich. Das extrahierte EBOOT entspricht dem Build-Zwischenstand zuzüglich
-  32 Null-Bytes zur 64-Byte-Ausrichtung. `package_finalize` erzeugte zusätzlich
-  die `.gnpdrm.pkg`-Kopie.
+  5.452 Einträge) wurde erstellt und nach der Renderer-Härtung neu erzeugt.
+  C-Listen- und Extraktionsprüfung waren für `USRDIR/EBOOT.BIN`, `PARAM.SFO`,
+  `ICON0.PNG` und beide `shader130`-Dateien erfolgreich. Die entpackte
+  `EBOOT.BIN` ist byteidentisch mit der signierten Paket-Staging-Datei.
+  `package_finalize` erzeugte zusätzlich die `.gnpdrm.pkg`-Kopie; diese Kopie
+  wurde nicht unabhängig gelistet oder installativ verifiziert.
 - **Ein Konsolenstart, eine Installation oder eine spielbare Rendering-Ausgabe
   wurde noch nicht nachgewiesen.** Der Paketaufruf für diesen Build lautet
   `BUILD_DIR=build-ps3-rsxgl ./build-pkg.sh --skip-build` in der PSL1GHT-Umgebung.
+
+## Renderer-Härtung nach Referenzabgleich
+
+Nach der Auswertung von `extreme_tux_racer_ps3` wurden drei PS3-Renderer-
+Punkte korrigiert: der NPOT-Probepuffer umfasst nun alle 60 Bytes der 3×5-
+RGBA-Textur, Texturen mit fester Farbe werden auf der Big-endian-PPU als
+explizite RGBA-Bytes hochgeladen und der Textur-Kopier-Fallback ist an
+`GLContext::supports_copy()` gekoppelt. Ist weder ein vollständiger FBO noch
+ein unterstützter Copy vorhanden, wird ein kontrollierter Fehler statt eines
+ungültigen GL-Aufrufs erzeugt. Desktop-Packung und Desktop-Copy-Verhalten
+bleiben unverändert.
+
+Der RSXGL-Build `build-ps3-rsxgl` und der Headless-Build `build-ps3` wurden
+nach diesen Änderungen vollständig kompiliert und gelinkt (jeweils Exit-Code
+0). Ein Konsolenstart und eine visuelle RSXGL-Verifikation wurden weiterhin
+nicht durchgeführt.
 
 ## Quellen
 

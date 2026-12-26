@@ -173,6 +173,31 @@ cross-kompiliert und gelinkt. Diese Änderungen sind weiterhin Console-
 Verifikation unterworfen; ein erfolgreicher Cross-Link allein beweist keine
 funktionierende GPU-Ausgabe.
 
+## Renderer-Härtung nach dem ETR-Referenzabgleich
+
+Die aktuelle Etappe korrigiert drei konkrete Punkte aus dem Abgleich mit
+`extreme_tux_racer_ps3`:
+
+- Die NPOT-Probe verwendet für ihre 3×5-RGBA-Textur jetzt einen vollständigen
+  60-Byte-Puffer statt nur eines Pixels.
+- Texturen mit fester Farbe werden im `SUPERTUX_PS3_RSXGL`-Pfad als explizite
+  `uint8_t[R,G,B,A]`-Bytes hochgeladen. Das berücksichtigt die Big-endian-PPU;
+  die Desktop-Packung über `Color::rgba()` bleibt unverändert. Die
+  Byte-Reihenfolge orientiert sich an der ETR-Referenz
+  (`src/ps3/source/ps3_gl.cpp`).
+- `GLContext::supports_copy()` ermöglicht eine capability-basierte Absicherung
+  des Copy-Fallbacks. Desktop-Kontexte behalten den bisherigen Standard
+  (`true`); der PS3-GL33-Kontext fragt `ps3_gl_supports_copy()` ab. Fehlen
+  sowohl ein vollständiger FBO als auch ein unterstützter Copy, wird ein
+  kontrollierter Fehler ausgelöst statt eines ungültigen Kopieraufrufs.
+  Der Renderzustand wird erst nach erfolgreicher Vorbereitung gesetzt.
+
+Verifiziert wurden der vollständige PPU-Compile-/Link-Lauf für
+`build-ps3-rsxgl` und der separate Headless-Build `build-ps3`; beide endeten
+mit Exit-Code 0. Das RSXGL-Ergebnis ist ein statisches Big-endian-PowerPC64-
+ELF. Ein Konsolenstart, eine visuelle Probe oder ein nachgewiesener
+Copy-/FBO-Laufzeitpfad bleiben offen.
+
 ## Quellen
 
 - [RSXGL README](https://github.com/gzorin/RSXGL/blob/master/README.md)

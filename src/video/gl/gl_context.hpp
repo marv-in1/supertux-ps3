@@ -56,6 +56,10 @@ public:
 
   virtual bool supports_framebuffer() const = 0;
 
+  // Desktop GL contexts can use the existing copy fallback. Platform-specific
+  // contexts can override this when copies are not implemented.
+  virtual bool supports_copy() const { return true; }
+
 private:
   GLContext(const GLContext&) = delete;
   GLContext& operator=(const GLContext&) = delete;

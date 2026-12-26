@@ -54,6 +54,7 @@ public:
   virtual void draw_arrays(GLenum type, GLint first, GLsizei count) override;
 
   virtual bool supports_framebuffer() const override;
+  virtual bool supports_copy() const override;
 
   inline GLProgram& get_program() const { return *m_program; }
   inline GLVertexArrays& get_vertex_arrays() const { return *m_vertex_arrays; }

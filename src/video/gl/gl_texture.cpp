@@ -62,9 +62,28 @@ GLTexture::GLTexture(int width, int height, std::optional<Color> fill_color) :
 
     if (fill_color)
     {
+#if defined(SUPERTUX_PS3_RSXGL)
+      // The PPU is big-endian. Upload explicit RGBA bytes instead of a packed
+      // uint32_t; this follows the byte-order approach in
+      // https://github.com/tpolasek/extreme_tux_racer_ps3
+      // (src/ps3/source/ps3_gl.cpp) without changing desktop packing.
+      const size_t pixel_count = static_cast<size_t>(m_texture_width) *
+                                 static_cast<size_t>(m_texture_height);
+      std::vector<uint8_t> pixels(pixel_count * 4);
+      for (size_t i = 0; i < pixel_count; ++i)
+      {
+        pixels[i * 4 + 0] = fill_color->r8();
+        pixels[i * 4 + 1] = fill_color->g8();
+        pixels[i * 4 + 2] = fill_color->b8();
+        pixels[i * 4 + 3] = fill_color->a8();
+      }
+      glTexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA), m_texture_width,
+                   m_texture_height, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+#else
       std::vector<uint32_t> pixels(m_texture_width * m_texture_height, fill_color->rgba());
       glTexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA), m_texture_width,
                    m_texture_height, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+#endif
     }
     else
     {

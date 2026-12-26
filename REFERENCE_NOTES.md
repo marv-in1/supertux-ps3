@@ -412,9 +412,10 @@ erzeugen.
 
 ## 8. Prioritäten für die nächsten Etappen
 
-1. **Renderer-Korrekturen:** NPOT-Probepuffer, Big-endian-Farbigtexturen und
-   Copy-Fallback-Gating korrigieren; anschließend PPU-Build und echte
-   RSXGL-Probe auf der Konsole.
+1. **Renderer-Korrekturen (in dieser Etappe umgesetzt; Konsolenprobe offen):**
+   NPOT-Probepuffer, Big-endian-Farbigtexturen und Copy-Fallback-Gating
+   korrigiert; PPU-Builds und Paketprüfung erfolgreich, echte RSXGL-Probe auf
+   der Konsole weiterhin ausstehend.
 2. **Input:** natives DualShock-Backend mit ETR-Cache-/Event-Prinzip und
    XMB-Quit in die SuperTux-Abstraktion einbringen.
 3. **Audio:** echten WAV-/Vorbis-/libaudio-Pfad als eigenen PS3-Backend-
