@@ -20,7 +20,9 @@
 #include "supertux/gameconfig.hpp"
 #include "supertux/globals.hpp"
 #include "util/log.hpp"
-#include "video/gl/gl20_context.hpp"
+#if !defined(SUPERTUX_PS3_RSXGL)
+#  include "video/gl/gl20_context.hpp"
+#endif
 #include "video/gl/gl33core_context.hpp"
 #include "video/gl/gl_context.hpp"
 #include "video/gl/gl_program.hpp"
@@ -32,6 +34,10 @@
 #include "video/glutil.hpp"
 #include "video/sdl_surface.hpp"
 #include "video/texture_manager.hpp"
+
+#ifdef SUPERTUX_PS3_RSXGL
+#  include "ps3/rsxgl_context.hpp"
+#endif
 
 #ifdef USE_GLBINDING
 #  include <glbinding/Binding.h>
@@ -79,15 +85,27 @@ GLVideoSystem::GLVideoSystem(bool use_opengl33core, bool auto_opengl_version) :
   m_renderer(),
   m_lightmap(),
   m_back_renderer(),
+#if defined(SUPERTUX_PS3_RSXGL)
+  m_rsxgl_context(),
+#endif
   m_context(),
   m_glcontext(),
   m_viewport()
 {
+  try
+  {
   create_gl_window();
 
   assert_gl();
 
-#if defined(USE_OPENGLES2)
+#if defined(SUPERTUX_PS3_RSXGL)
+  if (!ps3_gl_supports_framebuffer() && !ps3_gl_supports_copy())
+  {
+    throw std::runtime_error("RSXGL provides neither a complete FBO nor a working texture-copy path");
+  }
+  m_context.reset(new GL33CoreContext(*this));
+  m_use_opengl33core = true;
+#elif defined(USE_OPENGLES2)
   m_context.reset(new GL33CoreContext(*this));
   m_use_opengl33core = true;
 #elif defined(USE_OPENGLES1)
@@ -135,6 +153,21 @@ GLVideoSystem::GLVideoSystem(bool use_opengl33core, bool auto_opengl_version) :
   assert_gl();
 
   apply_config();
+  }
+  catch (...)
+  {
+    // The constructor did not run the normal destructor.  Release GL objects
+    // before EGL so their destructors never call into a dead context.
+    m_texture_manager.reset();
+    m_renderer.reset();
+    m_lightmap.reset();
+    m_back_renderer.reset();
+    m_context.reset();
+#if defined(SUPERTUX_PS3_RSXGL)
+    m_rsxgl_context.reset();
+#endif
+    throw;
+  }
 }
 
 GLVideoSystem::~GLVideoSystem()
@@ -144,7 +177,11 @@ GLVideoSystem::~GLVideoSystem()
   m_lightmap.reset();
   m_back_renderer.reset();
   m_context.reset();
+#if defined(SUPERTUX_PS3_RSXGL)
+  m_rsxgl_context.reset();
+#else
   SDL_GL_DestroyContext(m_glcontext);
+#endif
 }
 
 std::string
@@ -170,6 +207,18 @@ GLVideoSystem::get_name() const
 void
 GLVideoSystem::create_gl_window()
 {
+#if defined(SUPERTUX_PS3_RSXGL)
+  // SDL's PS3 dummy driver cannot create an OpenGL window.  RSXGL owns the
+  // real EGL surface; SDL provides only the window/event/surface bookkeeping
+  // required by the common video-system base class.
+  m_rsxgl_context.reset(new RsxglContext());
+  m_desktop_size = m_rsxgl_context->get_size();
+  create_sdl_window(0);
+  SDL_SetWindowSize(m_sdl_window.get(), m_desktop_size.width, m_desktop_size.height);
+  create_gl_context();
+  return;
+#else
+
   SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
 
   // FIXME: why are we requesting a 16bit context?
@@ -219,11 +268,17 @@ GLVideoSystem::create_gl_window()
   WORST_FUCKING_HACK_IN_THIS_CODEBASE = true;
 #endif
   create_gl_context();
+#endif
 }
 
 void
 GLVideoSystem::create_gl_context()
 {
+#if defined(SUPERTUX_PS3_RSXGL)
+  log_info << "Using native RSXGL/EGL context" << std::endl;
+  set_vsync(g_config->vsync);
+  return;
+#else
   m_glcontext = SDL_GL_CreateContext(m_sdl_window.get());
 
   assert_gl();
@@ -298,16 +353,25 @@ GLVideoSystem::create_gl_context()
 #endif
 
   assert_gl();
+#endif
 }
 
 void
 GLVideoSystem::apply_config()
 {
+#if !defined(SUPERTUX_PS3_RSXGL)
   apply_video_mode();
+#endif
 
+#if defined(SUPERTUX_PS3_RSXGL)
+  // The EGL surface is the PS3 display; SDL's dummy window size is not a
+  // rendering resolution.
+  Size target_size = m_desktop_size;
+#else
   Size target_size = g_config->use_fullscreen ?
     ((g_config->fullscreen_size == Size(0, 0)) ? m_desktop_size : g_config->fullscreen_size) :
     g_config->window_size;
+#endif
 
   m_viewport = Viewport::from_size(target_size, m_desktop_size);
 
@@ -359,7 +423,11 @@ void
 GLVideoSystem::flip()
 {
   assert_gl();
+#if defined(SUPERTUX_PS3_RSXGL)
+  m_rsxgl_context->swap_buffers();
+#else
   SDL_GL_SwapWindow(m_sdl_window.get());
+#endif
 
 #ifdef WIN32
   if (WORST_FUCKING_HACK_IN_THIS_CODEBASE)
@@ -376,6 +444,12 @@ GLVideoSystem::flip()
 void
 GLVideoSystem::set_vsync(int mode)
 {
+#if defined(SUPERTUX_PS3_RSXGL)
+  // eglSwapBuffers provides the RSXGL presentation synchronization.  SDL's
+  // swap-interval API is not connected to that native context.
+  (void)mode;
+  log_info << "Using RSXGL EGL buffer synchronization" << std::endl;
+#else
   if (SDL_GL_SetSwapInterval(mode) == false)
   {
     log_warning << "Setting vsync mode to " << mode << " failed: " << SDL_GetError() << std::endl;
@@ -404,14 +478,19 @@ GLVideoSystem::set_vsync(int mode)
   {
     log_info << "Setting vsync mode to " << mode << std::endl;
   }
+#endif
 }
 
 int
 GLVideoSystem::get_vsync() const
 {
+#if defined(SUPERTUX_PS3_RSXGL)
+  return 1;
+#else
   int interval;
   SDL_GL_GetSwapInterval(&interval);
   return interval;
+#endif
 }
 
 SDLSurfacePtr
@@ -419,6 +498,12 @@ GLVideoSystem::make_screenshot()
 {
   assert_gl();
 
+#if defined(SUPERTUX_PS3_RSXGL)
+  // RSXGL's glReadPixels entry point does not copy pixels in the pinned
+  // revision.  Do not return an uninitialized screenshot to the user.
+  log_warning << "Screenshots are not implemented by this RSXGL revision" << std::endl;
+  return SDLSurfacePtr();
+#else
   GLint viewport[4];
   glGetIntegerv(GL_VIEWPORT, viewport);
 
@@ -446,4 +531,5 @@ GLVideoSystem::make_screenshot()
   assert_gl();
 
   return surface;
+#endif
 }

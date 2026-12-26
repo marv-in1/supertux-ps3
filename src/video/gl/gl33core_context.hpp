@@ -53,7 +53,7 @@ public:
   virtual void bind_no_texture() override;
   virtual void draw_arrays(GLenum type, GLint first, GLsizei count) override;
 
-  virtual bool supports_framebuffer() const override { return true; }
+  virtual bool supports_framebuffer() const override;
 
   inline GLProgram& get_program() const { return *m_program; }
   inline GLVertexArrays& get_vertex_arrays() const { return *m_vertex_arrays; }

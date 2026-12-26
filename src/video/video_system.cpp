@@ -63,8 +63,13 @@ VideoSystem::create(VideoSystem::Enum video_system)
       }
       catch(std::exception& err2)
       {
+#if defined(SUPERTUX_PS3_RSXGL)
+        log_warning << "Error creating RSXGL video system, using null fallback: " << err2.what() << std::endl;
+        return std::make_unique<NullVideoSystem>();
+#else
         log_warning << "Error creating GLVideoSystem, using SDL fallback: "  << err2.what() << std::endl;
         return std::make_unique<SDLVideoSystem>();
+#endif
       }
 #endif
 
@@ -107,10 +112,12 @@ VideoSystem::get_video_system(const std::string &video)
   {
     return VIDEO_OPENGL33CORE;
   }
+#if !defined(SUPERTUX_PS3_RSXGL)
   else if (video == "opengl20")
   {
     return VIDEO_OPENGL20;
   }
+#endif
 #endif
   else if (video == "null")
   {
@@ -157,7 +164,9 @@ VideoSystem::get_available_video_systems()
   const std::string opengl_desc = _("Provides additional features, such as reflection and shaders.\nMight be slow and unstable on some machines.");
   output.push_back({ VIDEO_OPENGL_AUTO, _("OpenGL (AUTO)"), _("The recommended OpenGL video system for this device.") + '\n' + opengl_desc + '\n' + _("Falls back to SDL.") });
   output.push_back({ VIDEO_OPENGL33CORE, "OpenGL 3.3", opengl_desc });
+#if !defined(SUPERTUX_PS3_RSXGL)
   output.push_back({ VIDEO_OPENGL20, "OpenGL 2.0", opengl_desc });
+#endif
 #endif
   return output;
 }

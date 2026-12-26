@@ -54,7 +54,15 @@ GLTextureRenderer::prepare()
 
     if (m_video_system.get_context().supports_framebuffer())
     {
-      m_framebuffer = std::make_unique<GLFramebuffer>(static_cast<GLTexture&>(*m_texture));
+      auto framebuffer = std::make_unique<GLFramebuffer>(static_cast<GLTexture&>(*m_texture));
+      if (framebuffer->is_complete())
+      {
+        m_framebuffer = std::move(framebuffer);
+      }
+      else
+      {
+        log_warning << "RSXGL framebuffer is incomplete; using texture copies" << std::endl;
+      }
     }
   }
 }

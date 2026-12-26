@@ -118,7 +118,8 @@ Die CMake-Konfiguration und der vollständige Kompilier-/Link-Lauf für
 `powerpc64-ps3-elf` sind erfolgreich. Das Ergebnis `build-ps3/supertux2` ist ein
 statisch gelinktes, Big-Endian-PowerPC64-ELF (172 MB mit Debug-Informationen).
 Dies ist ein headless Kompilier-/Link-Test mit Stubs, **kein auf der Konsole
-getesteter Spiel-Port** und noch keine installierbare PKG.
+getesteter Spiel-Port**. Das später erzeugte PKG wurde strukturell geprüft, aber
+nicht auf einer Konsole installiert.
 
 Die Linker-Analyse führte zu folgenden konkreten Anpassungen:
 
@@ -168,6 +169,41 @@ Die Verifikation bezieht sich daher auf das ursprüngliche NPDRM-Paket.
 Paket enthält derzeit den headless Null-Renderer und Stub-Audio; es ist deshalb
 kein fertiger, spielbarer SuperTux-Port. Der Smoke-Test ohne `data/` ist aus
 denselben Gründen nicht spielbar.
+
+## RSXGL-Integration (aktueller Arbeitsschritt)
+
+- RSXGL wird als separates Projekt in Revision `835ecd3b39b0fc96bd09a31b5fe1e93c090bf5f3`
+  mit dem in `ps3/build-rsxgl.sh` dokumentierten Prozess gebaut. Die statischen
+  PPU-Bibliotheken `libGL.a` und `libEGL.a` sowie die Header liegen im
+  Portlibs-Volume. Ein Minimalprogramm
+  wurde bereits mit `powerpc64-ps3-elf-g++` cross-kompiliert und gelinkt.
+- `SUPERTUX_PS3_RSXGL` aktiviert die native EGL-Anbindung nur, wenn Header und
+  Bibliotheken gefunden werden. Andernfalls bleibt der headless Build erhalten.
+- Der Renderer verwendet für PS3 `shader130.vert`/`shader130.frag`, GLSL 130,
+  `attribute`/`varying`, `texture2D` und `mat4`-Uniforms. RSXGLs `mat3`-Uniform-
+  Eintrag ist im gepinnten Stand ein No-op und wird daher nicht verwendet.
+- EGL, NPOT-Texturen, FBO, Textur-Kopieren und VAO werden beim Kontextstart
+  geprüft. FBO-Fehler führen zum vorhandenen Textur-Kopierpfad; fehlende VAOs
+  zum VBO-/Attributpfad. Wenn weder FBO noch Kopieren funktioniert, wird der
+  Null-Renderer verwendet. Blur ist auf einem einzelnen, günstigen Tap reduziert.
+- Screenshots und Pixel-Picking sind bei dieser RSXGL-Revision deaktiviert,
+  weil deren `glReadPixels`-Implementierung keine Pixel kopiert.
+- Der separate Build `build-ps3-rsxgl/supertux2` wurde vollständig kompiliert
+  und gelinkt: statisches Big-Endian-PowerPC64-ELF mit Debug-Informationen
+  (etwa 181 MB). Auch `ps3/rsxgl_probe.cpp` wurde als PPU-Probe cross-kompiliert
+  und gelinkt (etwa 18 MB). Dies belegt Build- und Link-Fähigkeit, nicht die
+  Laufzeit auf der RSX.
+- Der Headless-Fallback `build-ps3` wurde mit `SUPERTUX_PS3_RSXGL=OFF` ebenfalls
+  vollständig neu kompiliert und gelinkt.
+- Das vollständige RSXGL-Paket `build-ps3-rsxgl/supertux-ps3.pkg` (etwa 320 MB,
+  5.452 Einträge) wurde erstellt. C-Listen- und Extraktionsprüfung waren für
+  `USRDIR/EBOOT.BIN`, `PARAM.SFO`, `ICON0.PNG` und beide `shader130`-Dateien
+  erfolgreich. Das extrahierte EBOOT entspricht dem Build-Zwischenstand zuzüglich
+  32 Null-Bytes zur 64-Byte-Ausrichtung. `package_finalize` erzeugte zusätzlich
+  die `.gnpdrm.pkg`-Kopie.
+- **Ein Konsolenstart, eine Installation oder eine spielbare Rendering-Ausgabe
+  wurde noch nicht nachgewiesen.** Der Paketaufruf für diesen Build lautet
+  `BUILD_DIR=build-ps3-rsxgl ./build-pkg.sh --skip-build` in der PSL1GHT-Umgebung.
 
 ## Quellen
 

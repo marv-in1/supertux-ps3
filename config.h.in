@@ -22,6 +22,7 @@
 #cmakedefine HAVE_EPOXY
 #cmakedefine USE_OPENGLES2
 #cmakedefine USE_OPENGLES1
+#cmakedefine SUPERTUX_PS3_RSXGL
 #cmakedefine FLATPAK
 
 #cmakedefine HAVE_CURL

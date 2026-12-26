@@ -25,13 +25,21 @@
 GLVertexArrays::GLVertexArrays(GL33CoreContext& context) :
   m_context(context),
   m_vao(),
+#if defined(SUPERTUX_PS3_RSXGL)
+  m_use_vao(ps3_gl_supports_vertex_arrays()),
+#else
+  m_use_vao(true),
+#endif
   m_positions_buffer(),
   m_texcoords_buffer(),
   m_color_buffer()
 {
   assert_gl();
 
-  glGenVertexArrays(1, &m_vao);
+  if (m_use_vao)
+  {
+    glGenVertexArrays(1, &m_vao);
+  }
   glGenBuffers(1, &m_positions_buffer);
   glGenBuffers(1, &m_texcoords_buffer);
   glGenBuffers(1, &m_color_buffer);
@@ -44,7 +52,10 @@ GLVertexArrays::~GLVertexArrays()
   glDeleteBuffers(1, &m_positions_buffer);
   glDeleteBuffers(1, &m_texcoords_buffer);
   glDeleteBuffers(1, &m_color_buffer);
-  glDeleteVertexArrays(1, &m_vao);
+  if (m_use_vao)
+  {
+    glDeleteVertexArrays(1, &m_vao);
+  }
 }
 
 void
@@ -52,7 +63,10 @@ GLVertexArrays::bind()
 {
   assert_gl();
 
-  glBindVertexArray(m_vao);
+  if (m_use_vao)
+  {
+    glBindVertexArray(m_vao);
+  }
 
   assert_gl();
 }

@@ -68,9 +68,19 @@ inline void check_gl_error(const char* filename, int line)
 
 #define assert_gl() check_gl_error(__FILE__, __LINE__)
 
+#if defined(SUPERTUX_PS3_RSXGL)
+bool ps3_gl_supports_npot();
+bool ps3_gl_supports_framebuffer();
+bool ps3_gl_supports_copy();
+bool ps3_gl_supports_vertex_arrays();
+int ps3_gl_max_texture_size();
+#endif
+
 inline bool gl_needs_power_of_two()
 {
-#if defined(USE_OPENGLES2) || defined(USE_OPENGLES1) || defined(HAVE_EPOXY)
+#if defined(SUPERTUX_PS3_RSXGL)
+  return !ps3_gl_supports_npot();
+#elif defined(USE_OPENGLES2) || defined(USE_OPENGLES1) || defined(HAVE_EPOXY)
   return true;
 #else
   return !GLEW_ARB_texture_non_power_of_two;

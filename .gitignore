@@ -71,8 +71,9 @@ data/levels/more/
 *.zip
 *.diff
 
-# PS3/PPU cross-build directory
+# PS3/PPU cross-build directories
 build-ps3/
+build-ps3-rsxgl/
 
 # Android
 *.aab

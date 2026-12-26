@@ -530,6 +530,12 @@ SDLSubsystem::SDLSubsystem()
 #ifdef HAVE_EPOXY
   SDL_SetHint(SDL_HINT_VIDEO_FORCE_EGL, "1");
 #endif
+#ifdef __PS3__
+  // The PPU SDL build has no native window driver.  RSXGL creates its own
+  // EGL surface; SDL's dummy driver is used only for windows, events and
+  // software surfaces.
+  SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
+#endif
   if (SDL_Init(flags) == false)
   {
     std::stringstream msg;
@@ -642,8 +648,13 @@ Main::launch_game(const CommandLineArguments& args)
 #ifndef __EMSCRIPTEN__
   auto video = g_config->video;
 #ifdef __PS3__
-  // RSXGL is not connected yet; keep the initial PS3 build headless.
+#  ifdef SUPERTUX_PS3_RSXGL
+  // Try native RSXGL first.  VideoSystem::create falls back to the null
+  // renderer if EGL, shaders or required GL capabilities are unavailable.
+  video = VideoSystem::VIDEO_OPENGL_AUTO;
+#  else
   video = VideoSystem::VIDEO_NULL;
+#  endif
 #endif
   if (args.resave && *args.resave) {
     if (args.video) {

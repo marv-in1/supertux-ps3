@@ -20,7 +20,14 @@
 
 #ifdef HAVE_OPENGL
 
-#if defined(USE_OPENGLES2)
+#if defined(SUPERTUX_PS3_RSXGL)
+#  define GL3_PROTOTYPES
+#  include <GL3/gl3.h>
+#  include <GL3/gl3ext.h>
+#  ifndef GL_NONE_BIT
+#    define GL_NONE_BIT 0
+#  endif
+#elif defined(USE_OPENGLES2)
 #  include <SDL3/SDL_opengles2.h>
 #elif defined(USE_OPENGLES1)
 #  include <SDL3/SDL_opengles.h>

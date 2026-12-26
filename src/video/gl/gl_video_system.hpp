@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include <config.h>
+
 #include <memory>
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_video.h>
@@ -25,6 +27,7 @@
 #include "video/viewport.hpp"
 
 class GLContext;
+class RsxglContext;
 class GLLightmap;
 class GLProgram;
 class GLScreenRenderer;
@@ -70,6 +73,11 @@ private:
   std::unique_ptr<GLScreenRenderer> m_renderer;
   std::unique_ptr<GLTextureRenderer> m_lightmap;
   std::unique_ptr<GLTextureRenderer> m_back_renderer;
+#if defined(SUPERTUX_PS3_RSXGL)
+  // Declare EGL before the GL objects so reverse member destruction destroys
+  // shaders/textures while the EGL context is still current.
+  std::unique_ptr<RsxglContext> m_rsxgl_context;
+#endif
   std::unique_ptr<GLContext> m_context;
 
   SDL_GLContext m_glcontext;

@@ -153,6 +153,26 @@ MRT und vollständige OpenGL-3.3-Core-Funktionalität sind nicht Bestandteil
 des ersten PS3-Ziels. Sie werden nur nachportiert, wenn RSXGL sie tatsächlich
 implementiert und das Speicherbudget dies erlaubt.
 
+## Umsetzungsstand RSXGL
+
+Die gepinnte RSXGL-Revision meldet intern GLSL 1.30 (`GLSLVersion = 130`), nicht
+nur GLSL 1.20. Der PS3-Profilpfad verwendet deshalb `shader130.*` mit
+`attribute`/`varying`, `texture2D` und `gl_FragColor`. Da RSXGLs
+`glUniformMatrix3fv` ein No-op ist, verwenden die PS3-Pfade `glUniformMatrix4fv`
+und mat4-Matrizen. Die Desktop-Pfade mit GLSL 330 und mat3 bleiben unverändert.
+
+`RsxglContext` initialisiert EGL direkt und prüft NPOT, FBO, Textur-Kopieren und VAO zur Laufzeit. Wenn weder FBO noch Kopieren verfügbar ist, wird der Null-Renderer gewählt. Screenshots und Pixel-Picking sind bei dieser RSXGL-Revision deaktiviert, da deren `glReadPixels` keine Pixel kopiert.
+`GLVideoSystem` verwendet für PS3 keine SDL_GL-Kontexte mehr, sondern
+`eglSwapBuffers`; SDLs Dummy-Video-Treiber dient nur noch für die gemeinsame
+SDL-Fenster-/Ereignisverwaltung. Ein EGL- oder Shader-Fehler führt zum
+Null-Renderer-Fallback. FBO und VAO werden capability-basiert ausgewählt;
+`glGetIntegerv(GL_VIEWPORT)` wird im PS3-Screenshot-Pfad nicht mehr verwendet.
+Blur wird vorerst auf einen einzelnen Tap reduziert. Der separate PPU-Build
+`build-ps3-rsxgl/supertux2` und die Repository-Probe wurden erfolgreich
+cross-kompiliert und gelinkt. Diese Änderungen sind weiterhin Console-
+Verifikation unterworfen; ein erfolgreicher Cross-Link allein beweist keine
+funktionierende GPU-Ausgabe.
+
 ## Quellen
 
 - [RSXGL README](https://github.com/gzorin/RSXGL/blob/master/README.md)

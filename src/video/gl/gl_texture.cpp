@@ -17,6 +17,7 @@
 #include "video/gl/gl_texture.hpp"
 
 #include <assert.h>
+#include <stdexcept>
 
 #include "video/glutil.hpp"
 #include "video/sampler.hpp"
@@ -37,6 +38,20 @@ GLTexture::GLTexture(int width, int height, std::optional<Color> fill_color) :
   m_texture_height = height;
   m_image_width  = width;
   m_image_height = height;
+
+#if defined(SUPERTUX_PS3_RSXGL)
+  if (gl_needs_power_of_two())
+  {
+    m_texture_width = next_power_of_two(width);
+    m_texture_height = next_power_of_two(height);
+  }
+  const int max_texture_size = ps3_gl_max_texture_size();
+  if (max_texture_size > 0 &&
+      (m_texture_width > max_texture_size || m_texture_height > max_texture_size))
+  {
+    throw std::runtime_error("PS3 texture exceeds the RSXGL maximum texture size");
+  }
+#endif
 
   assert_gl();
 
@@ -97,6 +112,15 @@ GLTexture::reload(const SDL_Surface& image)
 
   m_image_width  = image.w;
   m_image_height = image.h;
+
+#if defined(SUPERTUX_PS3_RSXGL)
+  const int max_texture_size = ps3_gl_max_texture_size();
+  if (max_texture_size > 0 &&
+      (m_texture_width > max_texture_size || m_texture_height > max_texture_size))
+  {
+    throw std::runtime_error("PS3 texture exceeds the RSXGL maximum texture size");
+  }
+#endif
 
   SDLSurfacePtr convert = SDLSurface::create_rgba(m_texture_width, m_texture_height);
   const SDL_PixelFormatDetails* format = SDL_GetPixelFormatDetails(convert->format);

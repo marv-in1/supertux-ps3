@@ -164,11 +164,21 @@ endif()
 option(ENABLE_OPENGL "Enable OpenGL support" ON)
 option(ENABLE_NETWORKING "Turns on networking features, thus requiring libcurl" ON)
 option(SUPERTUX_PS3 "Build the initial PS3/PPU port with platform stubs" OFF)
+option(SUPERTUX_PS3_RSXGL "Use RSXGL/EGL for the PS3 renderer when available" ON)
+# This is a PS3-only feature switch.  In particular, do not let its default
+# leak into config.h for desktop builds, where GL3/RSXGL headers do not exist.
+if(NOT SUPERTUX_PS3)
+  set(SUPERTUX_PS3_RSXGL OFF)
+endif()
 
 if(SUPERTUX_PS3)
-  # The first PS3 build uses the null renderer and no network/Discord integration.
-  # These options can be revisited when the corresponding backends exist.
-  set(ENABLE_OPENGL OFF CACHE BOOL "Enable OpenGL support" FORCE)
+  # Keep the headless build as the default fallback.  RSXGL is enabled below
+  # only when its PPU libraries and headers have actually been installed.
+  if(SUPERTUX_PS3_RSXGL)
+    set(ENABLE_OPENGL ON CACHE BOOL "Enable OpenGL support" FORCE)
+  else()
+    set(ENABLE_OPENGL OFF CACHE BOOL "Enable OpenGL support" FORCE)
+  endif()
   set(ENABLE_NETWORKING OFF CACHE BOOL "Turns on networking features, thus requiring libcurl" FORCE)
   set(ENABLE_DISCORD OFF CACHE BOOL "Enable Discord integration" FORCE)
   # Squirrel's shared install/export rules are not valid on Generic/PPU.
@@ -304,6 +314,37 @@ elseif(ANDROID)
   # SDL already adds OpenGLES to the linker command
   set(HAVE_OPENGL YES)
   set(USE_OPENGLES2 YES)
+elseif(SUPERTUX_PS3 AND SUPERTUX_PS3_RSXGL)
+  # RSXGL is a separate PPU library, not the desktop OpenGL/GLEW stack.
+  find_path(PS3_RSXGL_INCLUDE_DIR NAMES GL3/gl3.h
+    PATHS "$ENV{PS3DEV}/portlibs/ppu/include" "$ENV{PS3DEV}/ppu/include"
+    NO_DEFAULT_PATH)
+  find_library(PS3_RSXGL_GL_LIBRARY NAMES GL
+    PATHS "$ENV{PS3DEV}/portlibs/ppu/lib" "$ENV{PS3DEV}/ppu/lib"
+    NO_DEFAULT_PATH)
+  find_library(PS3_RSXGL_EGL_LIBRARY NAMES EGL
+    PATHS "$ENV{PS3DEV}/portlibs/ppu/lib" "$ENV{PS3DEV}/ppu/lib"
+    NO_DEFAULT_PATH)
+  if(PS3_RSXGL_INCLUDE_DIR AND PS3_RSXGL_GL_LIBRARY AND PS3_RSXGL_EGL_LIBRARY
+      AND EXISTS "${PS3_RSXGL_INCLUDE_DIR}/EGL/egl.h")
+    set(HAVE_OPENGL YES)
+    set(SUPERTUX_PS3_RSXGL ON)
+    set(PS3_RSXGL_SYSTEM_LIBRARIES)
+    foreach(lib rsx gcm_sys net io sysutil sysmodule rt lv2)
+      find_library(PS3_RSXGL_${lib}_LIBRARY NAMES ${lib}
+        PATHS "$ENV{PS3DEV}/portlibs/ppu/lib" "$ENV{PS3DEV}/ppu/lib"
+        NO_DEFAULT_PATH)
+      if(NOT PS3_RSXGL_${lib}_LIBRARY)
+        message(FATAL_ERROR "RSXGL requires the PSL1GHT library: ${lib}")
+      endif()
+      list(APPEND PS3_RSXGL_SYSTEM_LIBRARIES "${PS3_RSXGL_${lib}_LIBRARY}")
+    endforeach()
+    message(STATUS "Using RSXGL/EGL for the PS3 renderer")
+  else()
+    message(WARNING "RSXGL was not found; keeping the PS3 headless renderer")
+    set(SUPERTUX_PS3_RSXGL OFF)
+    set(ENABLE_OPENGL OFF CACHE BOOL "Enable OpenGL support" FORCE)
+  endif()
 elseif(NOT EMSCRIPTEN)
   set(OpenGL_GL_PREFERENCE "LEGACY")
   find_package(OpenGL QUIET)
@@ -361,6 +402,11 @@ if(HAVE_OPENGL)
   message(STATUS "Adding OpenGL sources")
   file(GLOB SUPERTUX_OPENGL_SOURCES_CXX RELATIVE  ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS src/video/gl/*.cpp)
   file(GLOB SUPERTUX_OPENGL_SOURCES_HXX RELATIVE  ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS src/video/gl/*.hpp)
+  if(SUPERTUX_PS3 AND SUPERTUX_PS3_RSXGL)
+    # RSXGL implements the core profile, not desktop fixed-function GL.
+    list(FILTER SUPERTUX_OPENGL_SOURCES_CXX EXCLUDE REGEX
+      "src/video/gl/(gl20_context|gl_pixel_request)\\.cpp$")
+  endif()
   set(SUPERTUX_SOURCES_CXX ${SUPERTUX_SOURCES_CXX} ${SUPERTUX_OPENGL_SOURCES_CXX})
   set(SUPERTUX_SOURCES_HXX ${SUPERTUX_SOURCES_HXX} ${SUPERTUX_OPENGL_SOURCES_HXX})
 endif()
@@ -528,11 +574,19 @@ if(NOT EMSCRIPTEN)
   endif()
 
   if(HAVE_OPENGL AND NOT ANDROID)
-    target_link_libraries(supertux2 PUBLIC OpenGL::GL)
-    if(USE_GL_LIBRARY STREQUAL "glew")
-      target_link_libraries(supertux2 PUBLIC GLEW)
+    if(SUPERTUX_PS3 AND SUPERTUX_PS3_RSXGL)
+      target_include_directories(supertux2 PUBLIC
+        "${PS3_RSXGL_INCLUDE_DIR}" "$ENV{PS3DEV}/ppu/include")
+      target_link_libraries(supertux2 PUBLIC
+        "${PS3_RSXGL_EGL_LIBRARY}" "${PS3_RSXGL_GL_LIBRARY}"
+        ${PS3_RSXGL_SYSTEM_LIBRARIES})
     else()
-      target_link_libraries(supertux2 PUBLIC libepoxy)
+      target_link_libraries(supertux2 PUBLIC OpenGL::GL)
+      if(USE_GL_LIBRARY STREQUAL "glew")
+        target_link_libraries(supertux2 PUBLIC GLEW)
+      else()
+        target_link_libraries(supertux2 PUBLIC libepoxy)
+      endif()
     endif()
   endif()
 

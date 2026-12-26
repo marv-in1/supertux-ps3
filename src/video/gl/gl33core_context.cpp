@@ -53,6 +53,16 @@ GL33CoreContext::~GL33CoreContext()
 {
 }
 
+bool
+GL33CoreContext::supports_framebuffer() const
+{
+#if defined(SUPERTUX_PS3_RSXGL)
+  return ps3_gl_supports_framebuffer();
+#else
+  return true;
+#endif
+}
+
 void
 GL33CoreContext::bind()
 {
@@ -97,6 +107,18 @@ GL33CoreContext::bind()
   const float tx = -static_cast<float>(rect.left) / static_cast<float>(rect.get_width());
   const float ty = -static_cast<float>(rect.top) / static_cast<float>(rect.get_height());
 
+#if defined(SUPERTUX_PS3_RSXGL)
+  // RSXGL implements mat4 uniforms, but its mat3 uniform entry point is a
+  // no-op.  Use the column-major equivalent of the desktop mat3 transform.
+  const float matrix[4*4] = {
+    sx, 0.0, 0.0, 0.0,
+    0.0, sy, 0.0, 0.0,
+    0.0, 0.0, 1.0, 0.0,
+    tx, ty, 0.0, 1.0,
+  };
+  glUniformMatrix4fv(m_program->get_fragcoord2uv_location(),
+                     1, false, matrix);
+#else
   const float matrix[3*3] = {
     sx, 0.0, 0,
     0.0, sy, 0,
@@ -104,6 +126,7 @@ GL33CoreContext::bind()
   };
   glUniformMatrix3fv(m_program->get_fragcoord2uv_location(),
                      1, false, matrix);
+#endif
 
   glUniform1i(m_program->get_diffuse_texture_location(), 0);
   glUniform1i(m_program->get_displacement_texture_location(), 1);
@@ -125,6 +148,17 @@ GL33CoreContext::ortho(float width, float height, bool vflip)
   const float tx = -1.0f;
   const float ty = 1.0f * (vflip ? 1.0f : -1.0f);
 
+#if defined(SUPERTUX_PS3_RSXGL)
+  const float mvp_matrix[] = {
+    sx, 0, 0, 0,
+    0, sy, 0, 0,
+    0, 0, 1, 0,
+    tx, ty, 0, 1
+  };
+
+  const GLint mvp_loc = m_program->get_modelviewprojection_location();
+  glUniformMatrix4fv(mvp_loc, 1, false, mvp_matrix);
+#else
   const float mvp_matrix[] = {
     sx, 0, tx,
     0, sy, ty,
@@ -133,6 +167,7 @@ GL33CoreContext::ortho(float width, float height, bool vflip)
 
   const GLint mvp_loc = m_program->get_modelviewprojection_location();
   glUniformMatrix3fv(mvp_loc, 1, false, mvp_matrix);
+#endif
 
   assert_gl();
 }
@@ -180,7 +215,14 @@ GL33CoreContext::set_color(const Color& color)
 void
 GL33CoreContext::set_blur(int amount)
 {
+#if defined(SUPERTUX_PS3_RSXGL)
+  // The single-tap PS3 shader path is only a placeholder; do not run the
+  // desktop's expensive multi-tap blur on the RSX until it is validated.
+  (void)amount;
+  m_blur = 0;
+#else
   m_blur = amount;
+#endif
 }
 
 void

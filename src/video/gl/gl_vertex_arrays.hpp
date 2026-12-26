@@ -43,6 +43,7 @@ public:
 private:
   GL33CoreContext& m_context;
   GLuint m_vao;
+  bool m_use_vao;
   GLuint m_positions_buffer;
   GLuint m_texcoords_buffer;
   GLuint m_color_buffer;

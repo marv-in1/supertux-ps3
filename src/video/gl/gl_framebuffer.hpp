@@ -31,6 +31,7 @@ public:
   ~GLFramebuffer();
 
   inline GLuint get_handle() const { return m_handle; }
+  inline bool is_complete() const { return m_handle != 0; }
 
 private:
   //GLVideoSystem& m_video_system;

@@ -29,9 +29,23 @@ GLFramebuffer::GLFramebuffer(/*GLVideoSystem& video_system,*/ GLTexture& texture
 
   glBindFramebuffer(GL_FRAMEBUFFER, m_handle);
   glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture.get_handle(), 0);
+#if defined(SUPERTUX_PS3_RSXGL)
+  const GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+  const GLenum error = glGetError();
   glBindFramebuffer(GL_FRAMEBUFFER, 0);
-
+  if (status != GL_FRAMEBUFFER_COMPLETE || error != GL_NO_ERROR)
+  {
+    glDeleteFramebuffers(1, &m_handle);
+    m_handle = 0;
+    // An incomplete RSXGL FBO is a supported fallback condition, not a
+    // reason to abort construction of the texture renderer.
+    for (int i = 0; i < 16 && glGetError() != GL_NO_ERROR; ++i) {
+    }
+  }
+#else
+  glBindFramebuffer(GL_FRAMEBUFFER, 0);
   assert_gl();
+#endif
 }
 
 GLFramebuffer::~GLFramebuffer()

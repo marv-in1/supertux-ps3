@@ -16,14 +16,19 @@
 
 #include "video/gl/gl_painter.hpp"
 
+#include <config.h>
+
 #include <algorithm>
 #include <math.h>
 
 #include "math/util.hpp"
 #include "supertux/globals.hpp"
+#include "util/log.hpp"
 #include "video/drawing_request.hpp"
 #include "video/gl/gl_context.hpp"
-#include "video/gl/gl_pixel_request.hpp"
+#if !defined(SUPERTUX_PS3_RSXGL)
+#  include "video/gl/gl_pixel_request.hpp"
+#endif
 #include "video/gl/gl_program.hpp"
 #include "video/gl/gl_renderer.hpp"
 #include "video/gl/gl_texture.hpp"
@@ -484,6 +489,13 @@ GLPainter::get_pixel(const DrawingRequest& draw_req) const
 {
   auto&& request = std::get<GetPixelRequest>(draw_req.request);
   assert_gl();
+
+#if defined(SUPERTUX_PS3_RSXGL)
+  // The pinned RSXGL glReadPixels implementation does not copy pixels.
+  *request.color_ptr = Color(0.0f, 0.0f, 0.0f);
+  log_warning << "Pixel picking is not implemented by this RSXGL revision" << std::endl;
+  return;
+#endif
 
   const Rect& rect = m_renderer.get_rect();
   const Size& logical_size = m_renderer.get_logical_size();
