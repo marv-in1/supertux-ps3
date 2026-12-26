@@ -12,7 +12,10 @@ PSL1GHT-Toolchain (`powerpc64-ps3-elf`) unter GameOS.
 > **Versionshinweis:** Der bei der Analyse geklonte `origin/master`
 > (`372379e60`) ist bereits ein späterer Stand mit SDL3. Die folgende Tabelle
 > beschreibt bewusst den angeforderten SDL2-Stand `v0.7.0.1`. Der Code-Branch
-> wurde für diese Dokumentation nicht zurückgesetzt.
+> wurde für diese Dokumentation nicht zurückgesetzt. Etappe 2 portiert stattdessen
+> den vom Nutzer ausdrücklich bestätigten aktuellen `master` mit SDL3; die
+> tatsächlich gebauten SDL3-Bibliotheken und den Build-Stand sind weiter unten
+> dokumentiert.
 
 ## Abhängigkeiten
 
@@ -70,6 +73,73 @@ prüfen.
 3. Fehler und fehlende Plattform-Stubs für Dateisystem, Audio, Input und OpenGL
    erfassen.
 4. Textur- und Asset-Budget für 256 MB XDR-RAM und 256 MB GDDR3-VRAM festlegen.
+
+## Etappe 2 – Cross-Compile auf dem aktuellen SDL3-master
+
+Für Etappe 2 wurde der ausdrücklich bestätigte aktuelle `origin/master`
+verwendet, nicht der SDL2-Tag. Die folgende Tabelle beschreibt den tatsächlich
+gebauten PPU-Stand; die statischen Bibliotheken liegen in dem Podman-Volume
+`supertux-ps3-portlibs` unter `/usr/local/ps3dev/portlibs/ppu`.
+
+| Bibliothek | PS3-/PPU-Status | Anmerkung |
+|---|---|---|
+| PhysFS 3 | statisch cross-kompiliert | POSIX/pthread-emb-Patch in `ps3/patches/physfs-pthread-emb.patch` |
+| fmt | statisch cross-kompiliert | Revision in `ps3/build-portlibs.sh` gepinnt |
+| GLM | Header/CMake-Paket installiert | keine Binary-Bibliothek nötig |
+| FreeType 2.15.0 | statisch cross-kompiliert | Zlib, Bzip2, PNG, HarfBuzz, Brotli und HVF deaktiviert |
+| SDL3 3.5.3 | statisch cross-kompiliert | Dummy-Video/Audio/Joystick für den ersten Link-Test; generischer PS3-Patch |
+| SDL3_image 3.5.0 | statisch cross-kompiliert | stb_image statt des alten Container-libpng; PNG/JPEG über stb |
+| SDL3_ttf 3.3.0 | statisch cross-kompiliert | HarfBuzz und PlutoSVG deaktiviert |
+| OpenAL/Ogg/Vorbis | zunächst ersetzt | No-op-OpenAL- und Sound-File-Stubs; kein echtes Audio-Backend |
+| OpenGL/RSXGL | zunächst deaktiviert | Null-Renderer für den Kompilier-/Link-Test; siehe Renderer-Plan |
+| Netzwerk/Discord | deaktiviert | `ENABLE_NETWORKING=OFF`, `ENABLE_DISCORD=OFF` |
+
+### Plattform-Anpassungen
+
+- `cmake/ps3-toolchain.cmake` und `setup-toolchain.sh` richten die PPU-Toolchain
+  ein; `ps3/build-portlibs.sh` baut die oben genannten Abhängigkeiten mit
+  gepinnten Revisionen.
+- `SUPERTUX_PS3` kapselt die ersten Plattform-Stubs. Dateisystem-URLs/Editor,
+  Gamepad-Ereignisse und Rumble sind für diesen ersten Build keine aktiven
+  PS3-Backends; der Null-Renderer wird vorläufig erzwungen.
+- Der PS3-Standard-Datenpfad ist `/app_home/data`, der Schreibpfad
+  `/dev_hdd0/tmp/supertux2`; beide lassen sich über
+  `SUPERTUX2_DATA_DIR`/`SUPERTUX2_USER_DIR` überschreiben.
+- Die PPU-newlib benötigt GNU-C/C++-Dialekte sowie die in
+  `src/ps3/include/ps3_newlib_compat.h` dokumentierten C99-Kompatibilitäts-
+  definitionen. Dadurch sind die zuvor aufgetretenen Fehler zu `std::stoi`,
+  `vsnprintf`, `std::round` und `std::log2` behoben.
+- `ps3/patches/` enthält die beiden nötigen Quelltext-Patches; die Revisionen
+  sind in `ps3/build-portlibs.sh` gepinnt.
+
+### Build-Status
+
+Die CMake-Konfiguration und der vollständige Kompilier-/Link-Lauf für
+`powerpc64-ps3-elf` sind erfolgreich. Das Ergebnis `build-ps3/supertux2` ist ein
+statisch gelinktes, Big-Endian-PowerPC64-ELF (172 MB mit Debug-Informationen).
+Dies ist ein headless Kompilier-/Link-Test mit Stubs, **kein auf der Konsole
+getesteter Spiel-Port** und noch keine installierbare PKG.
+
+Die Linker-Analyse führte zu folgenden konkreten Anpassungen:
+
+- SDL3s statisches Paket exportierte `-lpthread` als Link-Option ohne
+  Portlib-Suchpfad. Der PS3-Block verwendet stattdessen die konkrete
+  `libpthread.a` aus `${PS3DEV}/portlibs/ppu/lib`.
+- Die neue newlib stellt mehrere deklarierte POSIX-Funktionen nicht bereit.
+  `src/ps3/ps3_stubs.cpp` enthält kontrollierte Fallbacks für stdio-Locking,
+  PhysFS-Benutzerverzeichnis, `sysconf`/`pathconf`, Dateispezialfunktionen,
+  `pthread_sigmask` und SDL-Timer. Nicht verfügbare Symlink-Funktionen melden
+  `ENOSYS`; Timer verwenden `gettimeofday`.
+- Der SDL3-Patch deaktiviert iconv, weil die Toolchain zwar Deklarationen,
+  aber keine Implementierung mitliefert; SDL verwendet seinen portablen
+  Encoding-Fallback.
+- OpenGL/RSXGL, echtes Audio, Netzwerk, Discord und eine native PS3-Eingabe-
+  beziehungsweise OS-Integration sind in diesem Etappenergebnis weiterhin
+  nicht implementiert. Der erzwungene Null-Renderer ist nur für diesen Test.
+
+Ein separater nativer CMake-Konfigurationsversuch wurde wegen fehlender
+Host-PhysFS-Installation auf dem PC nicht abgeschlossen; er ist kein Hinweis
+auf einen Fehler im PS3-Build.
 
 ## Quellen
 

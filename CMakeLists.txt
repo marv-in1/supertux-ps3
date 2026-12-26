@@ -163,6 +163,27 @@ endif()
 
 option(ENABLE_OPENGL "Enable OpenGL support" ON)
 option(ENABLE_NETWORKING "Turns on networking features, thus requiring libcurl" ON)
+option(SUPERTUX_PS3 "Build the initial PS3/PPU port with platform stubs" OFF)
+
+if(SUPERTUX_PS3)
+  # The first PS3 build uses the null renderer and no network/Discord integration.
+  # These options can be revisited when the corresponding backends exist.
+  set(ENABLE_OPENGL OFF CACHE BOOL "Enable OpenGL support" FORCE)
+  set(ENABLE_NETWORKING OFF CACHE BOOL "Turns on networking features, thus requiring libcurl" FORCE)
+  set(ENABLE_DISCORD OFF CACHE BOOL "Enable Discord integration" FORCE)
+  # Squirrel's shared install/export rules are not valid on Generic/PPU.
+  set(SQ_DISABLE_INSTALLER ON CACHE BOOL "Disable Squirrel installation" FORCE)
+  set(SSQ_BUILD_INSTALL OFF CACHE BOOL "Install simpleSquirrel" FORCE)
+  set(USE_STATIC_SIMPLESQUIRREL ON CACHE BOOL "Statically link the SimpleSquirrel library" FORCE)
+  # The PS3 newlib configuration hides C99/POSIX declarations under strict
+  # ANSI C/C++ modes.  GNU dialects keep those declarations visible without
+  # undefining __STRICT_ANSI__ (which libstdc++ explicitly warns about).
+  # The compatibility header supplies the few missing math declarations and
+  # is only used for PS3 C++ sources.
+  add_compile_options($<$<COMPILE_LANGUAGE:C>:-std=gnu17> $<$<COMPILE_LANGUAGE:CXX>:-std=gnu++17>)
+  add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-include> $<$<COMPILE_LANGUAGE:CXX>:${CMAKE_CURRENT_SOURCE_DIR}/src/ps3/include/ps3_newlib_compat.h>)
+  add_compile_definitions(__PS3__ _GLIBCXX11_USE_C99_STDLIB=1 _GLIBCXX11_USE_C99_STDIO=1 _GLIBCXX_USE_C99_MATH_TR1=1)
+endif()
 
 # CI builds should never rely on this, as system SDL2_TTF has no RAQM support, causing Arabic to not be rendered properly.
 # TODO: SDL3
@@ -195,6 +216,24 @@ if(NOT EMSCRIPTEN)
   add_package(TARGET SDL3
     PKG SDL3 PKG_USE SDL3::SDL3 CONFIG REQUIRED PKG_CONFIG sdl3 SDL3
     ${SUPERTUX_ANDROID_PREFER_PKGCONF})
+  if(SUPERTUX_PS3 AND TARGET SDL3::SDL3-static)
+    # SDL 3.5.3 exports pthread as an interface link option for this static
+    # build.  That puts -lpthread before the objects and omits the portlib
+    # search path.  Use the actual archive in the normal link-library list.
+    get_target_property(PS3_SDL3_LINK_OPTIONS SDL3::SDL3-static INTERFACE_LINK_OPTIONS)
+    if(PS3_SDL3_LINK_OPTIONS)
+      list(REMOVE_ITEM PS3_SDL3_LINK_OPTIONS "-lpthread")
+      set_property(TARGET SDL3::SDL3-static PROPERTY INTERFACE_LINK_OPTIONS "${PS3_SDL3_LINK_OPTIONS}")
+    endif()
+    find_library(PS3_PTHREAD_LIBRARY NAMES pthread
+      PATHS "$ENV{PS3DEV}/portlibs/ppu/lib" NO_DEFAULT_PATH)
+    if(NOT PS3_PTHREAD_LIBRARY)
+      message(FATAL_ERROR "PS3 pthread archive not found below $ENV{PS3DEV}/portlibs/ppu/lib")
+    endif()
+    get_target_property(PS3_SDL3_LINK_LIBRARIES SDL3::SDL3-static INTERFACE_LINK_LIBRARIES)
+    list(APPEND PS3_SDL3_LINK_LIBRARIES "${PS3_PTHREAD_LIBRARY}")
+    set_property(TARGET SDL3::SDL3-static PROPERTY INTERFACE_LINK_LIBRARIES "${PS3_SDL3_LINK_LIBRARIES}")
+  endif()
   add_package(TARGET SDL3_image
     PKG SDL3_image PKG_USE SDL3_image::SDL3_image CONFIG REQUIRED PKG_CONFIG SDL3_image sdl3_image
     ${SUPERTUX_ANDROID_PREFER_PKGCONF})
@@ -206,14 +245,21 @@ if(NOT EMSCRIPTEN)
     add_package(TARGET libcurl
       PKG CURL PKG_USE CURL::libcurl PKG_CONFIG libcurl)
   endif()
-  add_package(TARGET OpenAL
-    PKG OpenAL PKG_USE OpenAL::OpenAL CONFIG REQUIRED PKG_CONFIG OpenAL openal)
-  add_package(TARGET Ogg
-    PKG Ogg PKG_USE Ogg::ogg CONFIG REQUIRED PKG_CONFIG ogg)
-  add_package(TARGET Vorbis
-    PKG Vorbis PKG_USE Vorbis::vorbis CONFIG REQUIRED PKG_CONFIG vorbis)
-  add_package(TARGET VorbisFile
-    PKG Vorbis PKG_USE Vorbis::vorbisfile CONFIG REQUIRED PKG_CONFIG vorbisfile)
+  if(SUPERTUX_PS3)
+    # The initial PS3 build uses the no-audio OpenAL shim and sound-file stub.
+    add_library(OpenAL INTERFACE)
+    target_include_directories(OpenAL INTERFACE
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/ps3/include)
+  else()
+    add_package(TARGET OpenAL
+      PKG OpenAL PKG_USE OpenAL::OpenAL CONFIG REQUIRED PKG_CONFIG OpenAL openal)
+    add_package(TARGET Ogg
+      PKG Ogg PKG_USE Ogg::ogg CONFIG REQUIRED PKG_CONFIG ogg)
+    add_package(TARGET Vorbis
+      PKG Vorbis PKG_USE Vorbis::vorbis CONFIG REQUIRED PKG_CONFIG vorbis)
+    add_package(TARGET VorbisFile
+      PKG Vorbis PKG_USE Vorbis::vorbisfile CONFIG REQUIRED PKG_CONFIG vorbisfile)
+  endif()
 else()
   include(SuperTux/Emscripten)
 endif()
@@ -304,6 +350,10 @@ endif()
 set(SUPERTUX_SOURCES_C ${CMAKE_CURRENT_SOURCE_DIR})
 
 file(GLOB SUPERTUX_SOURCES_CXX RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS src/*/*.cpp src/supertux/menu/*.cpp src/video/sdl/*.cpp src/video/null/*.cpp)
+if(SUPERTUX_PS3)
+  # Use the explicit no-audio fallback instead of Ogg/Vorbis/WAV decoders.
+  list(FILTER SUPERTUX_SOURCES_CXX EXCLUDE REGEX "src/audio/(sound_file|ogg_sound_file|wav_sound_file)\\.cpp$")
+endif()
 file(GLOB SUPERTUX_SOURCES_HXX RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS  src/*/*.hpp src/supertux/menu/*.hpp src/video/sdl/*.hpp src/video/null/*.hpp)
 file(GLOB SUPERTUX_RESOURCES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS "${PROJECT_BINARY_DIR}/tmp/*.rc")
 
@@ -464,11 +514,13 @@ if(NOT EMSCRIPTEN)
     # SDL3
     SDL3
   )
-  target_link_libraries(supertux2 PUBLIC
-    Ogg
-    Vorbis
-    VorbisFile
-  )
+  if(NOT SUPERTUX_PS3)
+    target_link_libraries(supertux2 PUBLIC
+      Ogg
+      Vorbis
+      VorbisFile
+    )
+  endif()
 
   if(ADDPKG_CURL_FOUND AND ENABLE_NETWORKING)
     target_link_libraries(supertux2 PUBLIC libcurl)

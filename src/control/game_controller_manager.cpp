@@ -45,6 +45,10 @@ GameControllerManager::~GameControllerManager()
 void
 GameControllerManager::process_button_event(const SDL_GamepadButtonEvent& ev)
 {
+#ifdef __PS3__
+  (void)ev;
+  return;
+#endif
   int player_id;
 
   {
@@ -131,6 +135,10 @@ GameControllerManager::process_button_event(const SDL_GamepadButtonEvent& ev)
 void
 GameControllerManager::process_axis_event(const SDL_GamepadAxisEvent& ev)
 {
+#ifdef __PS3__
+  (void)ev;
+  return;
+#endif
   int player_id;
 
   if (g_config->ignore_joystick_axis)
@@ -205,6 +213,10 @@ GameControllerManager::process_axis_event(const SDL_GamepadAxisEvent& ev)
 void
 GameControllerManager::on_controller_added(int joystick_index)
 {
+#ifdef __PS3__
+  (void)joystick_index;
+  return;
+#endif
   if (!m_parent->can_add_user())
     return;
 
@@ -257,6 +269,10 @@ GameControllerManager::on_controller_added(int joystick_index)
 void
 GameControllerManager::on_controller_removed(int instance_id)
 {
+#ifdef __PS3__
+  (void)instance_id;
+  return;
+#endif
   auto it = std::find_if(m_game_controllers.begin(), m_game_controllers.end(), [instance_id] (decltype(m_game_controllers)::const_reference pair) {
     return SDL_GetJoystickID(SDL_GetGamepadJoystick(pair.first)) == instance_id;
   });
@@ -310,6 +326,10 @@ GameControllerManager::has_corresponding_game_controller(int player_id) const
 int
 GameControllerManager::rumble(SDL_Gamepad* controller) const
 {
+#ifdef __PS3__
+  (void)controller;
+  return 0;
+#endif
   if (g_config->multiplayer_buzz_controllers)
   {
     auto controller_properties = SDL_GetGamepadProperties(controller);

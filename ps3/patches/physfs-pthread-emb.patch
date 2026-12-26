@@ -1,0 +1,57 @@
+--- a/src/physfs_platform_posix.c
++++ b/src/physfs_platform_posix.c
+@@ -458,7 +458,7 @@
+ 
+ void *__PHYSFS_platformGetThreadID(void)
+ {
+-    return ( (void *) ((size_t) pthread_self()) );
++    return pthread_self().p;
+ } /* __PHYSFS_platformGetThreadID */
+ 
+ 
+@@ -475,7 +475,8 @@
+     } /* if */
+ 
+     m->count = 0;
+-    m->owner = (pthread_t) 0xDEADBEEF;
++    m->owner.p = NULL;
++    m->owner.x = 0;
+     return ((void *) m);
+ } /* __PHYSFS_platformCreateMutex */
+ 
+@@ -485,7 +486,7 @@
+     PthreadMutex *m = (PthreadMutex *) mutex;
+ 
+     /* Destroying a locked mutex is a bug, but we'll try to be helpful. */
+-    if ((m->owner == pthread_self()) && (m->count > 0))
++    if (pthread_equal(m->owner, pthread_self()) && (m->count > 0))
+         pthread_mutex_unlock(&m->mutex);
+ 
+     pthread_mutex_destroy(&m->mutex);
+@@ -497,7 +498,7 @@
+ {
+     PthreadMutex *m = (PthreadMutex *) mutex;
+     pthread_t tid = pthread_self();
+-    if (m->owner != tid)
++    if (!pthread_equal(m->owner, tid))
+     {
+         if (pthread_mutex_lock(&m->mutex) != 0)
+             return 0;
+@@ -512,13 +513,14 @@
+ void __PHYSFS_platformReleaseMutex(void *mutex)
+ {
+     PthreadMutex *m = (PthreadMutex *) mutex;
+-    assert(m->owner == pthread_self());  /* catch programming errors. */
++    assert(pthread_equal(m->owner, pthread_self()));  /* catch programming errors. */
+     assert(m->count > 0);  /* catch programming errors. */
+-    if (m->owner == pthread_self())
++    if (pthread_equal(m->owner, pthread_self()))
+     {
+         if (--m->count == 0)
+         {
+-            m->owner = (pthread_t) 0xDEADBEEF;
++            m->owner.p = NULL;
++            m->owner.x = 0;
+             pthread_mutex_unlock(&m->mutex);
+         } /* if */
+     } /* if */

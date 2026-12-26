@@ -26,6 +26,8 @@
 #include <sys/types.h>
 #ifndef WIN32
 #include <unistd.h>
+#endif
+#if !defined(WIN32) && !defined(__PS3__)
 #include <spawn.h>
 #endif
 #include <vector>
@@ -38,7 +40,7 @@
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #include <emscripten/html5.h>
-#else
+#elif !defined(__PS3__)
 #include <curl/curl.h>
 #endif
 
@@ -50,7 +52,7 @@
 #include "util/string_util.hpp"
 #include "supertux/gameconfig.hpp"
 
-#ifndef WIN32
+#if !defined(WIN32) && !defined(__PS3__)
 extern char **environ;
 #endif
 
@@ -264,7 +266,10 @@ rename(const std::string& old_filename, const std::string& new_filename)
 
 void open_path(const std::string& path)
 {
-#ifdef __ANDROID__
+#ifdef __PS3__
+  (void)path;
+  log_warning << "Opening paths is not available in the PS3 stub" << std::endl;
+#elif defined(__ANDROID__)
   // SDL >= 2.0.14 is strictly required for Android
   SDL_OpenURL(("file://" + path).c_str());
 #elif defined(_WIN32) || defined (_WIN64)
@@ -290,7 +295,7 @@ void open_path(const std::string& path)
 void
 open_editor(const std::string& filename)
 {
-#if !defined(ANDROID) && !defined(__EMSCRIPTEN__)
+#if !defined(ANDROID) && !defined(__EMSCRIPTEN__) && !defined(__PS3__)
   std::string editor =
 #ifdef WIN32
     "notepad.exe"; // *shrugs*
@@ -317,6 +322,8 @@ open_editor(const std::string& filename)
 #else
   ShellExecute(NULL, NULL, editor.c_str(), filename.c_str(), NULL, SW_SHOWNORMAL);
 #endif
+#elif defined(__PS3__)
+  (void)filename;
 #endif
 }
 
@@ -343,6 +350,9 @@ void open_url(const std::string& url)
 {
 #ifdef __EMSCRIPTEN__ // TODO: is this still needed?
   emscripten_run_script(("window.open('" + url + "');").c_str());
+#elif defined(__PS3__)
+  (void)url;
+  log_warning << "Opening URLs is not available in the PS3 stub" << std::endl;
 #else
   SDL_OpenURL(url.c_str());
 //#else

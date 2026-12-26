@@ -1,0 +1,30 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -4012,6 +4012,27 @@
+   )
+ endif()
+ 
++# Generic PS3/PPU build: no host Unix platform is detected by CMake.
++# Use pthread-emb and make the portable time/timer sources available.
++# SuperTux supplies a gettimeofday timer fallback for this newlib image.
++CheckPTHREAD()
++set(HAVE_PTHREAD_SETNAME_NP FALSE)
++set(HAVE_PTHREAD_SET_NAME_NP FALSE)
++sdl_glob_sources(
++  "${SDL3_SOURCE_DIR}/src/time/unix/*.c"
++  "${SDL3_SOURCE_DIR}/src/time/unix/*.h"
++)
++set(HAVE_SDL_TIME TRUE)
++sdl_glob_sources(
++  "${SDL3_SOURCE_DIR}/src/timer/unix/*.c"
++  "${SDL3_SOURCE_DIR}/src/timer/unix/*.h"
++)
++set(HAVE_SDL_TIMERS TRUE)
++# This newlib image declares iconv but does not provide its implementation.
++# Use SDL's portable encoding fallback instead of linking missing iconv symbols.
++set(HAVE_ICONV FALSE)
++set(HAVE_ICONV_H FALSE)
++
+ # We always need to have threads and timers around
+ if(NOT HAVE_SDL_THREADS)
+   # The Emscripten and N-Gage platform has been carefully vetted to work without threads

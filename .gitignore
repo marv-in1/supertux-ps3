@@ -67,8 +67,12 @@ supertux.*
 # Useful Customization Files
 data/levels/more/
 *.patch
+!ps3/patches/*.patch
 *.zip
 *.diff
+
+# PS3/PPU cross-build directory
+build-ps3/
 
 # Android
 *.aab

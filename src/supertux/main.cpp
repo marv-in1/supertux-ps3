@@ -212,6 +212,22 @@ PhysfsSubsystem::PhysfsSubsystem(const char* argv0,
 
 void PhysfsSubsystem::find_mount_datadir()
 {
+#ifdef __PS3__
+  // PKG data is expected in /app_home/data; both paths can be overridden for
+  // development without changing the upstream filesystem abstraction.
+  if (m_forced_datadir) {
+    m_datadir = *m_forced_datadir;
+  } else if (const char* env_datadir = getenv("SUPERTUX2_DATA_DIR")) {
+    m_datadir = env_datadir;
+  } else {
+    m_datadir = "/app_home/data";
+  }
+  if (!PHYSFS_mount(m_datadir.c_str(), nullptr, 1)) {
+    log_warning << "Couldn't mount PS3 data directory '" << m_datadir
+                << "': " << physfsutil::get_last_error() << std::endl;
+  }
+  return;
+#endif
 #ifndef __EMSCRIPTEN__
 #ifdef __ANDROID__
     if (!setup_android_datadir())
@@ -307,6 +323,26 @@ void PhysfsSubsystem::add_data_to_search_path(const std::string& dir) const
 
 void PhysfsSubsystem::find_mount_userdir()
 {
+#ifdef __PS3__
+  if (m_forced_userdir) {
+    m_userdir = *m_forced_userdir;
+  } else if (const char* env_userdir = getenv("SUPERTUX2_USER_DIR")) {
+    m_userdir = env_userdir;
+  } else {
+    m_userdir = "/dev_hdd0/tmp/supertux2";
+  }
+  if (!FileSystem::is_directory(m_userdir)) {
+    FileSystem::mkdir(m_userdir);
+  }
+  if (!PHYSFS_setWriteDir(m_userdir.c_str())) {
+    throw std::runtime_error("Failed to use PS3 userdir '" + m_userdir + "'");
+  }
+  if (!PHYSFS_mount(m_userdir.c_str(), nullptr, 0)) {
+    log_warning << "Couldn't mount PS3 userdir '" << m_userdir
+                << "': " << physfsutil::get_last_error() << std::endl;
+  }
+  return;
+#endif
   if (m_forced_userdir)
   {
     m_userdir = *m_forced_userdir;
@@ -605,6 +641,10 @@ Main::launch_game(const CommandLineArguments& args)
 
 #ifndef __EMSCRIPTEN__
   auto video = g_config->video;
+#ifdef __PS3__
+  // RSXGL is not connected yet; keep the initial PS3 build headless.
+  video = VideoSystem::VIDEO_NULL;
+#endif
   if (args.resave && *args.resave) {
     if (args.video) {
       video = *args.video;
