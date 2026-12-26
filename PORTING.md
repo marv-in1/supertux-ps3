@@ -141,6 +141,34 @@ Ein separater nativer CMake-Konfigurationsversuch wurde wegen fehlender
 Host-PhysFS-Installation auf dem PC nicht abgeschlossen; er ist kein Hinweis
 auf einen Fehler im PS3-Build.
 
+## Etappe 4 – PKG-Build
+
+`build-pkg.sh` führt den PSL1GHT-Paketweg aus: CMake-Build (oder
+`--skip-build`), Strippen, `sprxlinker`, `make_self_npdrm`, SFO-Erzeugung,
+optionales Kopieren von `data/`, PKG-Erzeugung und Listen-Prüfung. Bevorzugt
+werden die C-Werkzeuge aus `PSL1GHT/tools/sfo_pkg`; sie können mit
+`PSL1GHT_SRC` oder `PKG_TOOL_DIR` angegeben werden. Der Aufruf erfolgt in der
+PS3-Toolchain-Umgebung, beispielsweise im Container mit Repository unter
+`/build` und Portlibs-Volume unter `/usr/local/ps3dev/portlibs/ppu`:
+
+```bash
+./build-pkg.sh                 # Build + vollständige Spieldaten
+./build-pkg.sh --skip-build   # vorhandenen PPU-Build wieder verpacken
+./build-pkg.sh --without-data # nur struktureller Smoke-Test, nicht spielbar
+```
+
+Das vollständige NPDRM-Paket `build-ps3/supertux-ps3.pkg` wurde mit etwa 318 MB
+und 5.450 Einträgen erzeugt. Die C-List-Prüfung und das Extrahieren von
+`USRDIR/EBOOT.BIN`, `PARAM.SFO`, `ICON0.PNG` sowie Spieldaten waren erfolgreich.
+`package_finalize` erzeugt zusätzlich `supertux-ps3.gnpdrm.pkg`; dessen
+Overwrite-Flag (`0x80000001`) wird von dem C-List-Werkzeug nicht akzeptiert.
+Die Verifikation bezieht sich daher auf das ursprüngliche NPDRM-Paket.
+
+**Keine Konsolen-Installation wurde durchgeführt.** Auch das vollständige
+Paket enthält derzeit den headless Null-Renderer und Stub-Audio; es ist deshalb
+kein fertiger, spielbarer SuperTux-Port. Der Smoke-Test ohne `data/` ist aus
+denselben Gründen nicht spielbar.
+
 ## Quellen
 
 - [SuperTux v0.7.0.1 – INSTALL.md](https://github.com/SuperTux/supertux/blob/v0.7.0.1/INSTALL.md)
